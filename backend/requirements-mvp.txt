@@ -1,0 +1,13 @@
+# Minimal MVP dependencies for MasteryOS local development (Python 3.11+)
+# Original full cloud dependencies remain preserved in backend/requirements.txt
+fastapi==0.115.9
+uvicorn[standard]==0.34.0
+sqlalchemy==2.0.36
+alembic==1.13.2
+pydantic==2.11.5
+pydantic-settings==2.14.2
+python-dotenv==1.0.1
+python-multipart==0.0.20
+google-genai==2.8.0
+httpx==0.28.1
+pytest==8.3.4

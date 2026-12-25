@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import List
+from typing import List, Optional
 from datetime import datetime
 
 class DecisionBranchCreate(BaseModel):
@@ -13,6 +13,8 @@ class ScenarioCreate(BaseModel):
     context: str
     decision_point: str
     scenario_type: str = "general"
+    difficulty: Optional[int] = 2
+    learning_material: Optional[str] = None
     branches: List[DecisionBranchCreate]
 
 class DecisionBranchRead(DecisionBranchCreate):

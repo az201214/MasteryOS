@@ -7,7 +7,6 @@ export function ScenarioBuilder() {
     { choice_text: '', consequence: '', is_optimal: true },
     { choice_text: '', consequence: '', is_optimal: false },
   ]);
-  const [saved, setSaved] = useState(false);
 
   const addBranch = () => {
     setBranches([...branches, { choice_text: '', consequence: '', is_optimal: false }]);
@@ -19,19 +18,18 @@ export function ScenarioBuilder() {
     setBranches(next);
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 3000);
-  };
-
   return (
-    <form onSubmit={handleSubmit} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-6">
+    <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl space-y-6">
+      <div className="bg-amber-950/30 border border-amber-500/40 rounded-xl p-4 text-xs text-amber-200">
+        <strong>Prototype Preview Only:</strong> Scenario authoring persistence is not implemented in this MVP.
+        Scenarios are currently seeded directly in SQLite (<code>backend/app/main.py</code>).
+      </div>
+
       <div>
         <h2 className="text-xl font-bold text-white flex items-center gap-2">
-          <span>🛠️</span> Scenario Studio & Decision Branch Builder
+          <span>🛠️</span> Scenario Studio (Prototype Preview)
         </h2>
-        <p className="text-xs text-slate-400">Design high-stakes decision points with Socratic reflection consequences</p>
+        <p className="text-xs text-slate-400">Preview layout for designing decision points and branches</p>
       </div>
 
       <div className="space-y-4">
@@ -43,7 +41,6 @@ export function ScenarioBuilder() {
             onChange={(e) => setContext(e.target.value)}
             placeholder="e.g. 10 minutes before launch, customer VP requests a security check override..."
             className="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-slate-200 focus:border-indigo-500 focus:outline-none"
-            required
           />
         </div>
 
@@ -55,7 +52,6 @@ export function ScenarioBuilder() {
             onChange={(e) => setDecisionPoint(e.target.value)}
             placeholder="e.g. How do you respond to the emergency escalation?"
             className="w-full bg-slate-800 border border-slate-700 rounded-xl p-3 text-sm text-slate-200 focus:border-indigo-500 focus:outline-none"
-            required
           />
         </div>
 
@@ -92,7 +88,6 @@ export function ScenarioBuilder() {
                 onChange={(e) => handleBranchChange(idx, 'choice_text', e.target.value)}
                 placeholder="Learner choice option text..."
                 className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-slate-200"
-                required
               />
 
               <textarea
@@ -101,7 +96,6 @@ export function ScenarioBuilder() {
                 onChange={(e) => handleBranchChange(idx, 'consequence', e.target.value)}
                 placeholder="Realistic downstream consequence..."
                 className="w-full bg-slate-900 border border-slate-700 rounded-lg p-2 text-xs text-slate-200"
-                required
               />
             </div>
           ))}
@@ -109,17 +103,12 @@ export function ScenarioBuilder() {
       </div>
 
       <button
-        type="submit"
-        className="w-full py-3 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 text-white font-semibold rounded-xl shadow-lg shadow-indigo-500/20"
+        type="button"
+        disabled
+        className="w-full py-3 bg-slate-800 text-slate-400 font-semibold rounded-xl border border-slate-700 cursor-not-allowed"
       >
-        Publish Scenario to Course
+        Scenario Authoring Persistence Not Enabled in MVP
       </button>
-
-      {saved && (
-        <div className="p-3 bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 rounded-xl text-center text-xs font-semibold">
-          ✅ Scenario successfully published and indexed!
-        </div>
-      )}
-    </form>
+    </div>
   );
 }

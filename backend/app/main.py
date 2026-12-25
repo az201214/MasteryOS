@@ -4,7 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 import os
 
-from app.core.config import settings
+from app.core.config import get_llm_status, settings
 from app.db.base import Base, engine, SessionLocal
 from app.api import api_router
 from app.models.user import User
@@ -12,6 +12,11 @@ from app.models.course import Course
 from app.models.scenario import Scenario
 from app.models.decision_branch import DecisionBranch
 from app.models.organization import Organization
+from app.models.interaction import LearnerInteraction
+from app.models.mastery import MasteryProgress
+from app.models.analytics import CourseAnalytics
+from app.models.tutoring import TutoringSession, TutoringTurn
+from app.models.reassessment import ReassessmentAttempt
 from app.core.security import get_password_hash
 
 # Ensure static directory exists
@@ -62,7 +67,21 @@ def seed_database():
             course_id=course.course_id,
             context="You are 10 minutes before a global product launch. The enterprise client demands an immediate override on a security check to meet their press deadline. Bypassing it violates protocol but ensures an on-time kickoff.",
             decision_point="The client VP is on the emergency line demanding immediate green light. What do you do?",
-            scenario_type="critical_incident"
+            scenario_type="critical_incident",
+            difficulty=2,
+            learning_material=(
+                "Zero-Trust Launch Governance Standard: Mandatory security validation gates may never be "
+                "bypassed for press or commercial deadlines. Unverified overrides create unmonitored "
+                "vulnerability exposure after launch, whereas partial or undisclosed testing causes "
+                "inconsistent regional state and erodes cross-team trust. Under executive pressure, "
+                "engineers must refuse unverified overrides, communicate the concrete security risk, "
+                "and escalate immediately to the Incident Commander."
+            ),
+            expected_answer=(
+                "Refuse the override, explain the security risk clearly, and escalate immediately to "
+                "the Incident Commander. A 15-minute launch delay is acceptable to prevent unmonitored "
+                "vulnerability exposure and preserve zero-trust governance."
+            ),
         )
         db.add(s1)
         db.commit()
@@ -100,8 +119,8 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(
-    title="Mastery — Socratic Scaffolding + Telemetry Learning Platform",
-    description="Agentic learning system powered by Gemini 3.5, Google ADK, Gemma, Veo, and Lyria.",
+    title="MasteryOS — Grounded Socratic Tutoring & Evidence Dashboard API",
+    description="Evidence-based learning verification powered by Google Gemini (google-genai) and SQLite.",
     version="0.2.0",
     lifespan=lifespan
 )
@@ -119,19 +138,21 @@ app.include_router(api_router, prefix="/api")
 
 @app.get("/health")
 def health_check():
+    db_backend = "sqlite" if settings.DATABASE_URL.startswith("sqlite") else "external"
+    llm_status = get_llm_status()
     return {
         "status": "healthy",
-        "service": "mastery-backend",
+        "service": "masteryos-backend",
         "version": "0.2.0",
-        "agent": "Google ADK Gemini Socratic Orchestrator",
-        "extra_models": ["Gemma", "Veo", "Lyria"],
-        "model_armor": "active"
+        "database_backend": db_backend,
+        **llm_status,
+        "model_armor": "active",
     }
 
 @app.get("/")
 def root():
     return {
-        "name": "Mastery API",
+        "name": "MasteryOS API",
         "version": "0.2.0",
         "docs": "/docs",
         "health": "/health",

@@ -22,6 +22,8 @@ from app.models.decision_branch import DecisionBranch
 from app.models.interaction import LearnerInteraction
 from app.models.mastery import MasteryProgress
 from app.models.analytics import CourseAnalytics
+from app.models.tutoring import TutoringSession, TutoringTurn
+from app.models.reassessment import ReassessmentAttempt
 
 # this is the Alembic Config object
 config = context.config

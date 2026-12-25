@@ -1,186 +1,136 @@
-# ⚡ AgisMastery — Socratic Scaffolding + Silent Telemetry Learning Platform
+# MasteryOS
 
-[![Google Gemini 3.5](https://img.shields.io/badge/Model-Gemini_3.5-blue.svg)](https://deepmind.google/technologies/gemini/)
-[![Google ADK](https://img.shields.io/badge/Agent_Framework-Google_ADK-purple.svg)](https://cloud.google.com/)
-[![Google Cloud Run](https://img.shields.io/badge/Deploy-Cloud_Run-green.svg)](https://cloud.google.com/run)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+**Evidence-based decision learning platform that diagnoses learner misconceptions, scaffolds understanding through multi-turn Socratic tutoring, verifies conceptual transfer on distinct reassessments, and reports traceable SQLite learning analytics.**
 
-> **Submission for the Google All Things Agentic Hackathon 2026** (Collaborative Partner & Startup Excellence Tracks)  
-> *Turning course completers into high-stakes decision masters through Socratic AI and silent cognitive telemetry.*
-
----
-
-## 🎯 The Problem & Vision
-Traditional corporate and higher education learning suffer from a critical flaw: **94.2% of learners complete online courses, but only 58.4% achieve real-world decision mastery** (a 35.8% Mastery Gap). Multiple-choice quizzes test rote memorization, not decision-making under stress.
-
-**AgisMastery transforms passive slide-clickers into high-stakes decision masters:**
-1. **Realistic High-Stakes Scenarios:** Replaces slide decks with branching workplace crisis simulations.
-2. **Google ADK Socratic Orchestrator:** The agent never gives direct answers; it asks probing Socratic questions to challenge assumptions and build resilient mental models.
-3. **Silent Telemetry Engine:** Passively captures hesitation, cognitive load, time-spent, and reflection sentiment without breaking learner flow.
-4. **4/5 Consistency Rule:** Mastery is only certified when learners make optimal choices across 4 out of 5 scenario variations.
-5. **Creator Struggle Heatmaps:** Aggregates telemetry into visual heatmaps showing instructional designers *exactly* where learners get stuck.
+> **Attribution & Redistribution:** MasteryOS is built on top of [**AgisMastery**](https://github.com/KumailQazi/AgisMastery) by **KumailQazi (KumailRaza)** (preserved in Git history at commit `b89824c`, tagged `agismastery-baseline`). Public redistribution of this derivative repository is authorized by the original AgisMastery author.  
+> **License Notice:** No `LICENSE` file is present in the original repository; no license has been added or modified.  
+> **ForgeHacks December 2026 Scope:** Pre-existing `AgisMastery` (`b89824c`) provided the starter schema, FastAPI layout, regex PII sanitizer (`ModelArmorSanitizer`), and React/Vite scaffold. During **ForgeHacks December 2026**, substantial new engineering was built—P0 SQLite/Alembic schema reconciliation, P1 grounded Gemini misconception diagnosis, P2 persistent multi-turn Socratic tutoring & PII hardening, P3 transfer reassessment & evidence-gated mastery, P4 traceable SQLite Creator Evidence Dashboard, Guided Onboarding, and the optional OpenAI provider—then extracted into this standalone repository at commit `41ac04c`.  
+> **Audience & Demo Scope:** The current demonstration is intended strictly for **adult judges and educators (`18+`) using synthetic scenario data only**. MasteryOS is **not** ready for under-18 student-facing deployment (see [Current Limitations](#current-limitations)).
 
 ---
 
-## 🏛️ System Architecture
+## Project Overview
 
-```mermaid
-graph TD
-    Learner["👤 Learner"] -->|Dual-Channel HTTP / WS| UI["🌐 React 18 + Tailwind SPA"]
-    Creator["👩‍🏫 Course Creator"] -->|Inspects Heatmaps| UI
-    
-    UI -->|Ingress Gateway| CloudRun["🚀 Google Cloud Run (Backend API + Relay)"]
-    
-    CloudRun -->|ADK SequentialAgent| ADK["🧠 Google ADK Orchestrator"]
-    ADK -->|Reasoning & Socratic Dialogue| Gemini["🤖 Google Gemini 3.5 / 2.0 Flash"]
-    
-    CloudRun -->|Zero-Trust PII Redaction| Armor["🛡️ Google Model Armor"]
-    CloudRun -->|Relational State & 4/5 Rule| Postgres[("🐘 Cloud SQL (PostgreSQL 16)")]
-    CloudRun -->|Silent Telemetry Stream| Firestore[("🔥 Google Cloud Firestore")]
-    CloudRun -->|Session State TTL| RedisStore[("⚡ Redis Memorystore")]
-```
+Traditional quizzes often equate a single lucky choice or passive completion with understanding. MasteryOS separates **initial attempts** from **verified conceptual mastery**:
+
+1. **Grounded Misconception Diagnosis (P1):** Evaluates a learner's decision and written reasoning against supplied learning material using structured outputs (Google Gemini default via `google-genai`, or optional OpenAI via `httpx`), verifying supporting material quotes server-side and distinguishing `"uncertain"` from `"incorrect"`.
+2. **Persistent Multi-Turn Socratic Tutoring (P2):** Guides the learner through persisted multi-turn Socratic dialogue (`TutoringSession` + `TutoringTurn`) without revealing expected answers or inflating mastery scores.
+3. **Transfer Reassessment & Evidence-Based Mastery (P3):** Generates a *meaningfully different* transfer scenario aligned with the same learning objective, rejects duplicates/paraphrases and off-objective questions, and grants `"Demonstrated understanding"` **only** when all evidence criteria pass.
+4. **Real Creator Evidence Dashboard (P4):** Computes every metric directly from persisted SQLite records with explicit numerators, denominators, sample sizes, empty/small-sample notices, concept-level misconception patterns, and conditional multi-day trends—without learner PII, API keys, or expected answers.
+5. **Guided Onboarding & How-to-Use Walkthrough:** Auto-opens a responsive 4-step welcome guide on first visit covering MasteryOS overview, all 6 learner workflow steps, Creator Dashboard metric numerators/denominators, and live API key requirements—with `Back`/`Next`, `Skip Guide`, `Finish`, non-blocking `localStorage` persistence (`masteryos.onboarding.v1`), and a persistent **Help / Guide** button to reopen at any time.
 
 ---
 
-## 🧪 Reproducible Testing Instructions (For Hackathon Judges)
+## Verified vs. Unverified Status
 
-Follow these exact steps to reproduce and verify all layers of the **AgisMastery** platform:
+| Area | Status | Notes |
+|---|---|---|
+| Core P0–P4 Pipeline & SQLite Schema (11 tables) | Implemented & Mock-Tested | **41 backend `pytest` checks pass** using mocked `genai.Client` and mocked `httpx.post` (does **not** prove live API integration) |
+| Frontend React/Vite UI (`ScenarioPlayer`, `TelemetryDashboard`, `OnboardingGuide`, `AdminPage`) | Implemented & Build-Verified | **5 Node tests pass**; `vite build` succeeds |
+| Fresh SQLite + Alembic Migrations (`001`–`004`) | Verified | `alembic upgrade head` completes cleanly on fresh SQLite matching all 11 ORM tables |
+| Unmocked Startup & Safe Fail-Closed Behavior | Verified | Real `uvicorn` + `vite` startup verified across `/health`, `/`, `/creator`, `/admin`; missing API key returns HTTP `503` without fabricating AI output |
+| PII Sanitization (`ModelArmorSanitizer` regex sanitizer) | Implemented & Tested | Redacts emails, phone numbers, SSNs, credit cards before AI calls & DB writes |
+| Live Google Gemini & Live OpenAI API Execution | **Unverified (API Key Required)** | Real upstream calls to Gemini and OpenAI remain untested; requires a valid key in `backend/.env` |
+| Under-18 Student-Facing Readiness | **Not Ready (`NO-GO`)** | Gemini Developer API prohibits `<18` API Clients; app also lacks age-gating, parental/school consent, ZDR confirmation, and child-safety moderation |
+| Scenario Authoring Persistence (`ScenarioBuilder`) | Prototype UI Only | Disabled in MVP; scenarios are seeded in `backend/app/main.py` |
 
-### 1. Prerequisites
-* Python 3.9+ installed
-* (Optional) Ollama running locally for on-prem Gemma privacy mode (`ollama run gemma2:9b`)
+---
 
-### 2. ⚡ Option A: Automated 5-Second Full Stack Test
-Run our automated end-to-end verification script which executes tests across all 6 architectural layers:
-```bash
+## Architecture Overview
+
+- **Frontend (`frontend/`):** React 18, Vite 5, Tailwind CSS, and Recharts. Vite proxies `/api` and `/health` to `http://127.0.0.1:8000`.
+  - `App.jsx`, `OnboardingGuide.jsx`, & `onboardingState.js`: Navigation shell, persistent **Help / Guide** button, and 4-step non-blocking onboarding dialog.
+  - `ScenarioPlayer.jsx` & `ProgressTracker.jsx`: Learning material display, decision + reasoning submission, grounded diagnosis view, multi-turn tutoring thread, page-refresh restoration (`GET /api/scenarios/{id}/learning-state`), and idempotent transfer reassessment.
+  - `TelemetryDashboard.jsx`: Live Creator Evidence Dashboard backed by `GET /api/telemetry/creator-dashboard/{course_id}`.
+  - `AdminPage.jsx`: Live runtime overview backed by `GET /api/admin/system-overview` showing `llm_provider`, `llm_model`, `llm_configured`, PII sanitization status, and SQLite counts.
+- **Backend (`backend/`):** FastAPI, SQLAlchemy 2.0, Pydantic v2, and SQLite (`sqlite:///./mastery.db` by default).
+  - `app/core/config.py`: Configuration including `LLM_PROVIDER` (default `"gemini"`, optional `"openai"`), `GEMINI_*`, and `OPENAI_*` settings.
+  - `app/services/decision_pipeline.py`: Shared orchestration for `/decide`, `/reflect`, `/reassess/start`, `/reassess/submit`, `/learning-state`, and `/decisions-armored/{id}/decide-safe`.
+  - `app/services/gemini_service.py`: Supports Gemini (`google-genai`, default `gemini-2.5-flash`) and optional OpenAI (`https://api.openai.com/v1/chat/completions` via `httpx` with `to_openai_strict_schema()`), server-side Pydantic validation, quote verification, duplicate/paraphrase detection (`is_question_sufficiently_different`), and objective alignment (`is_conceptually_aligned`).
+  - `app/telemetry/aggregator.py`: Traceable SQLite aggregation with `null` rates on empty datasets, small-sample warnings (`n < 5`), and multi-day trend gating (`>= 2` distinct dates).
+- **Database Persistence (`SQLite`):** 11 ORM models (`organizations`, `users`, `courses`, `scenarios`, `decision_branches`, `learner_interactions`, `mastery_progress`, `course_analytics`, `tutoring_sessions`, `tutoring_turns`, `reassessment_attempts`) with Alembic migration scripts `001`–`004` in `backend/alembic/versions/`.
+
+See [docs/FORGEHACKS_ARCHITECTURE.md](docs/FORGEHACKS_ARCHITECTURE.md) for detailed diagrams and endpoint contracts.
+
+---
+
+## Local Setup & Run Instructions
+
+### Prerequisites
+- Python 3.11+
+- Node.js 18+ and npm
+- An adult-managed API key for live AI calls:
+  - **Default (`LLM_PROVIDER=gemini`):** `GEMINI_API_KEY` (intended for `18+` adult-only testing)
+  - **Optional (`LLM_PROVIDER=openai`):** `OPENAI_API_KEY` (`OPENAI_MODEL=gpt-4.1-mini`, `OPENAI_TIMEOUT_SECONDS=25.0`; adult-managed key for adult-only demo)
+
+### 1. Backend Setup
+```powershell
 cd backend
-python3 test_e2e_full.py
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-mvp.txt
+copy .env.example .env
 ```
-**Expected Output:**
-```text
-===========================================================================
-🚀 RUNNING END-TO-END MASTERY STACK VERIFICATION
-===========================================================================
-[Step 1/6] Verifying System Health...
-✅ Core Backend API: healthy (v0.2.0)
-✅ WebSocket Relay: healthy (Redis/Memory state active)
+Edit `backend\.env` and configure either `GEMINI_API_KEY` (default `LLM_PROVIDER=gemini`) or `LLM_PROVIDER=openai` with `OPENAI_API_KEY` (do not commit `.env`).
 
-[Step 2/6] Fetching High-Stakes Workplace Scenarios...
-✅ Loaded 2 Scenario(s) from Database
-
-[Step 3/6] Simulating Learner Decision & Socratic Orchestrator...
-✅ Consequence: "The launch is delayed by 15 minutes, but validation passes cleanly."
-🤖 Socratic Prompt: "You chose to Refuse the override... Why did that choice matter?"
-📈 Mastery State: Attempts=5, Success Rate=80.0% (Mastery Certified!)
-
-[Step 4/6] Testing Google Model Armor PII Sanitization...
-✅ PII Redaction Active? True
-🛡️ Redacted Fields: {'reflection_text': ['email', 'phone_number', 'ssn']}
-
-[Step 5/6] Testing Multimodal Extra Models Suite...
-🛡️ Gemma Socratic Prompt: Local zero-egress prompt generated
-🎬 Veo 8s Video Clip: http://localhost:8000/static/launch_override_crisis_8s.html
-🎙️ Lyria Spoken Audio: http://localhost:8000/static/audio/socratic_question_adaptive.mp3
-
-[Step 6/6] Fetching Creator Dashboard Telemetry & Struggle Heatmap...
-📊 Completion Rate: 94.0% vs. Actual Mastery: 100.0%
-🔥 Struggle Heatmap Scenarios Evaluated: 2
-===========================================================================
-🎉 ALL END-TO-END SYSTEM LAYERS VERIFIED & OPERATIONAL!
+Optionally run Alembic migrations explicitly against a fresh SQLite DB:
+```powershell
+.\.venv\Scripts\python.exe -m alembic upgrade head
 ```
+Start the FastAPI backend:
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+On startup, `seed_database()` initializes any missing SQLite tables (`mastery.db` by default) and seeds Scenario #1 (*Zero-Trust Launch Governance Standard*) if no scenarios exist.
 
----
-
-### 3. 🌐 Option B: Interactive Browser Walkthrough
-
-#### Step 1: Start the Backend & Frontend Servers
-```bash
-# Terminal 1: Backend API
-cd backend
-uvicorn app.main:app --host 127.0.0.1 --port 8000
-
-# Terminal 2: WebSocket Relay
-cd backend/relay
-uvicorn main:app --host 127.0.0.1 --port 8080
-
-# Terminal 3: Frontend Web App
+### 2. Frontend Setup
+In a second terminal:
+```powershell
 cd frontend
-python3 -m http.server 3000
+npm install
+npm run dev
 ```
-
-#### Step 2: Test the Learner Socratic Loop
-1. Open **[http://localhost:3000](http://localhost:3000)** in your browser.
-2. Review **Scenario #1**: *"The 10-Minute Launch Override Crisis"*.
-3. Notice the **live hesitation timer** and **📡 Live Silent Telemetry Stream** recording cognitive signals.
-4. Select **Branch B** (*"Refuse override and escalate..."*) and click **"Submit Decision & Trigger Socratic Loop"**.
-5. Observe the instant downstream consequence and the **Gemini Socratic follow-up question**.
-6. Type a reflection in the text area and click **"Submit Reflection"** to receive Socratic coaching.
-
-#### Step 3: Test the Creator Telemetry Dashboard
-1. Click the **"📊 Creator Telemetry Dashboard"** tab at [http://localhost:3000](http://localhost:3000).
-2. Inspect the **35.8% Mastery Gap** card and the **🔥 Cognitive Load & Struggle Heatmap** showing learner drop-off risk.
+Open **http://localhost:5173** in your browser:
+- `/` — Guided Onboarding (first visit; skippable/reopenable via **Help / Guide**) & Learner Scenario
+- `/creator` — Creator Evidence Dashboard
+- `/admin` — System Status & Governance Overview
 
 ---
 
-### 4. 🛡️ Option C: Direct Curl API Verification
+## AI Integration & Evidence-Based Mastery Rules
 
-#### Test Google Model Armor PII Redaction:
-```bash
-curl -X POST http://localhost:8000/api/decisions-armored/1/decide-safe \
-  -H "Content-Type: application/json" \
-  -d '{
-    "learner_id": 1,
-    "branch_id": 2,
-    "time_spent_seconds": 12.0,
-    "reflection_text": "My manager john.doe@acme.com approved this, reach him at 555-123-4567, SSN 000-11-2222"
-  }'
-```
-* **Verification:** Response returns `"pii_redacted": true`, redacting emails, phone numbers, and SSNs before reaching AI models.
-
-#### Test Multimodal Google Models (Gemma + Veo + Lyria):
-```bash
-curl -X POST http://localhost:8000/api/multimodal/socratic-enhanced \
-  -H "Content-Type: application/json" \
-  -d '{
-    "scenario_context": "10 minutes before product launch client demands security check override.",
-    "learner_choice": "Refused override and escalated to Incident Commander.",
-    "is_optimal": true,
-    "reflection": "Zero-trust protocols prevent public data breaches.",
-    "cognitive_load": "medium"
-  }'
-```
-* **Verification:** Concurrently generates an on-prem **Gemma Socratic question**, an 8-second **Veo crisis visualization video link**, and **Lyria cognitive load-adapted voice coaching**.
-
-#### Interactive Swagger UI Sandbox:
-* Open **[http://localhost:8000/docs](http://localhost:8000/docs)** to test all endpoints.
+1. **Strict Grounding & Fail-Closed Behavior:** All diagnosis, tutoring, and reassessment calls use strict Pydantic schemas (`google-genai` for Gemini; `to_openai_strict_schema()` + `strict: true` JSON Schema for optional OpenAI) with server-side validation. Missing keys or invalid providers return HTTP `503`, timeouts return `504`, and upstream errors, refusals, or malformed/unaligned outputs return `502` without exposing secrets or falling back to fabricated answers.
+2. **Material Evidence Verification:** Returned `evidence_quote` strings are checked server-side as case-insensitive substrings of the scenario's `learning_material`.
+3. **Mastery State Machine:**
+   - `Not assessed` → `Developing` on initial decision (initial answers never grant mastery).
+   - `Developing` → `Reassessment required` after substantive Socratic tutoring turns (tutoring never inflates mastery).
+   - `Reassessment required` → `Demonstrated understanding` **only** when a distinct, conceptually aligned transfer reassessment achieves `evaluation_outcome == "demonstrated"`, `conceptual_reasoning_valid == True`, `misconception_corrected == True`, and `evidence_verified == True`.
+   - Non-empty answer/reasoning validation (`422`) is kept separate from mastery evaluation, and AI confidence is stored strictly as metadata.
 
 ---
 
-## ☁️ Google Cloud Deployment (Terraform)
+## Verification & Testing
 
-Deploy the full Google Cloud infrastructure with one command:
-
-```bash
-cd infra/terraform
-cp terraform.tfvars.example terraform.tfvars
-# Fill in your project_id and gemini_api_key
-terraform init
-terraform apply
+### Backend Automated Tests (Mocked Gemini & Mocked OpenAI)
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest -v
 ```
+Runs **41 tests** covering P0 SQLite boot & Alembic-vs-ORM schema parity, P1 grounded diagnosis & error transparency, P2 PII sanitization & multi-turn persistence, P3 duplicate/paraphrase/off-concept rejection & evidence-gated mastery, P4 SQLite dashboard aggregation, empty datasets, and PII/secret exclusion, plus optional OpenAI schema normalization, fixed-endpoint `httpx` transport, refusals, timeouts, and secret redaction. *(Mocked only; does not verify live Gemini or live OpenAI API execution.)*
+
+### Frontend Tests & Production Build
+```powershell
+cd frontend
+node --test tests/scenario_player.test.mjs tests/onboarding_guide.test.mjs
+npm run build
+```
+Runs **5 Node tests** (onboarding navigation/skip/completion/reopen + `ScenarioPlayer`/`TelemetryDashboard` contracts) and builds the production Vite bundle.
 
 ---
 
-## 🎥 Demo Video (Under 4 Minutes)
+## Current Limitations
 
-* **Video Link:** [Watch Demo Video on YouTube](https://www.youtube.com/watch?v=DfD5VS0bg58)
-* **Timestamp Script:**
-  * `0:00 - 0:15`: Problem Hook & Live Scenario Decision Player.
-  * `0:15 - 1:45`: Google ADK Socratic Agent & Multi-Turn Reflection Dialogue.
-  * `1:45 - 2:30`: Silent Telemetry Engine & Model Armor PII Redaction.
-  * `2:30 - 3:30`: Creator Telemetry Dashboard (35.8% Mastery Gap & Struggle Heatmap).
-  * `3:30 - 4:00`: Google Cloud Architecture Proof (Cloud Run & Firestore).
-
----
-
-## 📄 License
-MIT License — Created for the Google All Things Agentic Hackathon 2026.
+- **Live AI Verification Pending:** Neither `GEMINI_API_KEY` nor `OPENAI_API_KEY` is verified against live upstream APIs yet; without a configured key, AI endpoints return HTTP `503`.
+- **Adult-Only Demo Scope (`<18` Not Supported):** Gemini Developer API terms prohibit `<18` API Clients, and MasteryOS does not yet include age-gating, verifiable parental/school consent, Zero Data Retention (`<13` COPPA), or child-safety moderation. The demo uses synthetic workplace data for adult judges/educators only.
+- **Single-Course MVP Seed:** Ships with 1 seeded course and 1 seeded scenario (`Zero-Trust Launch Governance Standard`); `ScenarioBuilder` is a disabled prototype preview.
+- **Authentication:** Auth endpoints (`/api/auth/*`) exist in the backend, while the MVP learner/creator UI operates directly on seeded `learner_id=1` / `course_id=1` without a login gate.

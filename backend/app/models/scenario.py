@@ -9,4 +9,7 @@ class Scenario(Base):
     context = Column(Text, nullable=False)
     decision_point = Column(Text, nullable=False)
     scenario_type = Column(String, default="general")
+    difficulty = Column(Integer, default=2, nullable=True)
+    learning_material = Column(Text, nullable=True)
+    expected_answer = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

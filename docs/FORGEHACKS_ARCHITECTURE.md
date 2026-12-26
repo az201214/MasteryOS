@@ -64,7 +64,7 @@ flowchart LR
   - Upstream HTTP errors, OpenAI `message.refusal`, incomplete `finish_reason`, malformed JSON, or Pydantic validation errors → HTTP `502`
   - Logs record only exception types or HTTP status codes—never API keys, `Authorization` headers, prompts, learner responses, or upstream response bodies.
 - **Evidence Grounding & Alignment:**
-  - `verify_evidence_quote()` checks `evidence_quote` as a verbatim case-insensitive substring of `learning_material`.
+  - `verify_evidence_quote()` verifies `evidence_quote` against `learning_material` using deterministic linear-time outer/ellipsis cleaning (`_clean_outer_evidence_quote()`, `_split_on_ellipses()`) and ordered contiguous token-span matching (`_tokenize_with_spans()` preserving stopwords, negations, signed numbers, decimals, and version identifiers, with exact un-lowercased Unicode offsets). It supports bounded same-sentence ellipses (`<= 2` internal ellipses, `>= 3` contiguous tokens/segment, `>= 8` alphanumeric characters, `<= 25` gap tokens), enforces matching internal sentence boundaries (`_segment_punctuation_matches()`), rejects ellipsis gaps crossing sentence/paragraph boundaries or hiding polarity/restrictive terms (`_gap_is_safe()` blocking `not`, `never`, `no`, `only`, `however`, `but`, `although`, `instead`, `prohibited`, `forbidden`, `avoid`, `cannot`, `must`, `may`, and negated contractions), and extracts canonical verbatim source spans directly from `learning_material` (never using fuzzy or semantic matching).
   - `is_question_sufficiently_different()` rejects exact/superficial duplicates; `is_conceptually_aligned()` verifies `preserves_learning_objective == True`, `evidence_verified == True`, and token overlap with the supplied learning material/objective.
 
 ---

@@ -6,12 +6,12 @@ Use this checklist before clicking Submit on ForgeHacks. Items marked **[REQUIRE
 
 ## 1. Repository & Code Hygiene
 - [x] Pre-existing `AgisMastery` baseline (`b89824c` by `KumailQazi`) preserved in Git history and tagged `agismastery-baseline`.
-- [x] Standalone `MasteryOS` extraction committed on `main` at `41ac04c` (unused legacy cloud/multimodal/relay/vanilla artifacts excluded).
+- [x] Standalone `MasteryOS` extraction committed on `main` at `2b9b126` (unused legacy cloud/multimodal/relay/vanilla artifacts excluded).
 - [x] Owner attribution (`KumailQazi` / `KumailRaza`) and public derivative redistribution permission notice preserved in `README.md`, `MODIFICATIONS.md`, `docs/FORGEHACKS_SUBMISSION.md`, and app footer.
 - [x] No license file added or altered without owner approval.
 - [x] No `.env`, API keys, or `.db` files tracked in Git.
-- [x] Verified `41` backend tests (`pytest`), `5` frontend Node tests, Vite production build, and fresh SQLite `alembic upgrade head` (`001`–`004`).
-- [ ] **[REQUIRED FROM OWNER]** Review any post-audit doc updates (`git status` / `git diff`), commit them on `main`, and configure your preferred GitHub `noreply` author email before pushing publicly.
+- [x] Verified `54` backend tests (`pytest`, including evidence-verification hardening tests), `5` frontend Node tests, Vite production build, and fresh SQLite `alembic upgrade head` (`001`–`004`).
+- [ ] **[REQUIRED FROM OWNER]** Review uncommitted evidence-verification and documentation updates (`git status` / `git diff`) and commit them on `main` before pushing publicly (GitHub `noreply` author email is already configured locally on `2b9b126`).
 
 ## 2. Live AI, Scope & Compliance Verification
 - [x] Confirmed fail-closed `503` behavior when no API key is configured (`LLM_PROVIDER=gemini` default or `openai`).

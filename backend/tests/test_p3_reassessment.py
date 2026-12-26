@@ -445,3 +445,110 @@ def test_legacy_decisions_endpoint_enforces_p1_p2_p3_safeguards(monkeypatch):
     assert isinstance(body["tutoring_session_id"], int)
     assert "legacy@acme.com" not in captured[0]["contents"]
     assert "111-22-3333" not in captured[0]["contents"]
+
+
+def test_p3_punctuation_and_ellipsis_varied_evidence_grants_canonical_mastery(monkeypatch):
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-secret-api-key")
+    _mock_gemini_all(
+        monkeypatch,
+        reassess_gen={
+            **_DISTINCT_REASSESSMENT,
+            "evidence_quote": "“Zero—Trust Launch Governance Standard” ... Mandatory security validation gates may never be bypassed.",
+        },
+        reassess_eval={
+            "evaluation_outcome": "demonstrated",
+            "misconception_corrected": True,
+            "conceptual_reasoning_valid": True,
+            "evaluation_explanation": "Learner applied zero-trust protocol under hospital migration pressure.",
+            "ai_confidence": 0.9,
+            "evidence_quote": '"Unverified overrides create unmonitored vulnerability exposure after launch."',
+            "feedback_message": "Transfer mastery verified.",
+        },
+    )
+
+    with TestClient(app) as client:
+        lid = _create_isolated_learner("p3_canonical_ev@mastery.ai")
+        sid = _unlock_session(client, lid)
+
+        start_res = client.post("/api/scenarios/1/reassess/start", json={"learner_id": lid, "session_id": sid})
+        assert start_res.status_code == 200
+        start_body = start_res.json()
+        assert start_body["evidence_verified"] is True
+        assert (
+            start_body["evidence_quote"]
+            == "Zero-Trust Launch Governance Standard ... Mandatory security validation gates may never be bypassed"
+        )
+
+        sub_res = client.post(
+            "/api/scenarios/1/reassess/submit",
+            json={
+                "learner_id": lid,
+                "reassessment_id": start_body["reassessment_id"],
+                "learner_answer": "Refuse to bypass security validation and escalate to the Incident Commander.",
+                "learner_reasoning": "Unverified overrides expose vulnerabilities after launch.",
+            },
+        )
+
+    assert sub_res.status_code == 200
+    sub_body = sub_res.json()
+    assert sub_body["evaluation_outcome"] == "demonstrated"
+    assert sub_body["evidence_verified"] is True
+    assert sub_body["evidence_quote"] == "Unverified overrides create unmonitored vulnerability exposure after launch"
+    assert sub_body["mastery_status"]["mastery_state"] == "Demonstrated understanding"
+    assert sub_body["mastery_status"]["mastery_achieved"] is True
+
+
+def test_p3_paraphrased_evidence_blocks_reassessment_and_mastery(monkeypatch):
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-secret-api-key")
+
+    with TestClient(app) as client:
+        lid1 = _create_isolated_learner("p3_para_start@mastery.ai")
+        _mock_gemini_all(monkeypatch)
+        sid1 = _unlock_session(client, lid1)
+
+        _mock_gemini_all(
+            monkeypatch,
+            reassess_gen={
+                **_DISTINCT_REASSESSMENT,
+                "evidence_quote": "Required security validation checks cannot ever be skipped for launch deadlines",
+            },
+        )
+        bad_start = client.post("/api/scenarios/1/reassess/start", json={"learner_id": lid1, "session_id": sid1})
+        assert bad_start.status_code == 502
+        assert "align" in bad_start.json()["detail"].lower()
+
+        lid2 = _create_isolated_learner("p3_para_eval@mastery.ai")
+        _mock_gemini_all(
+            monkeypatch,
+            reassess_gen=_DISTINCT_REASSESSMENT,
+            reassess_eval={
+                "evaluation_outcome": "demonstrated",
+                "misconception_corrected": True,
+                "conceptual_reasoning_valid": True,
+                "evaluation_explanation": "Sound answer, but quote is paraphrased rather than grounded.",
+                "ai_confidence": 0.96,
+                "evidence_quote": "Required security validation checks cannot ever be skipped for launch deadlines",
+                "feedback_message": "Good answer.",
+            },
+        )
+        sid2 = _unlock_session(client, lid2)
+        ok_start = client.post("/api/scenarios/1/reassess/start", json={"learner_id": lid2, "session_id": sid2})
+        assert ok_start.status_code == 200
+
+        bad_eval = client.post(
+            "/api/scenarios/1/reassess/submit",
+            json={
+                "learner_id": lid2,
+                "reassessment_id": ok_start.json()["reassessment_id"],
+                "learner_answer": "Refuse override and escalate.",
+                "learner_reasoning": "Mandatory security gates protect production.",
+            },
+        )
+
+    assert bad_eval.status_code == 200
+    body = bad_eval.json()
+    assert body["evidence_verified"] is False
+    assert body["evidence_quote"] is None
+    assert body["evaluation_outcome"] == "partially_correct"
+    assert body["mastery_status"]["mastery_state"] == "Reassessment required"
+    assert body["mastery_status"]["mastery_achieved"] is False

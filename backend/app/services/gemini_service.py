@@ -250,16 +250,300 @@ def is_conceptually_aligned(
     return concept_overlap >= 1 and transfer_overlap >= 2
 
 
+_MAX_EVIDENCE_ELLIPSES = 2
+_MIN_EVIDENCE_SEGMENT_TOKENS = 3
+_MAX_EVIDENCE_GAP_TOKENS = 25
+_MIN_EVIDENCE_ALNUM_CHARS = 8
+_TOKEN_SPAN_RE = re.compile(
+    r"(?:(?<=^)|(?<=[\s(\[{\"'“‘,:;=<>]))-\d+(?:\.\d+)?"
+    r"|[A-Za-z]+\d+(?:[.-]\d+)+"
+    r"|\d+(?:\.\d+)+"
+    r"|\d+(?:-\d+)+"
+    r"|[A-Za-z0-9]+"
+)
+_SENTENCE_OR_PARA_RE = re.compile(r"[.!?](?=[\s\"'”’)\]]|$)|\n\s*\n")
+_OUTER_QUOTE_CHARS = set("\"'“”‘’`")
+_DASH_TRANSLATION = str.maketrans({"–": "-", "—": "-", "−": "-", "‑": "-"})
+_POLARITY_GAP_TOKENS = {
+    "not",
+    "never",
+    "no",
+    "none",
+    "nothing",
+    "nowhere",
+    "nobody",
+    "neither",
+    "nor",
+    "without",
+    "unless",
+    "until",
+    "except",
+    "excepting",
+    "excluding",
+    "only",
+    "however",
+    "nevertheless",
+    "nonetheless",
+    "but",
+    "although",
+    "though",
+    "instead",
+    "prohibited",
+    "prohibit",
+    "prohibits",
+    "forbidden",
+    "forbid",
+    "forbids",
+    "avoid",
+    "avoids",
+    "avoided",
+    "hardly",
+    "scarcely",
+    "barely",
+    "rarely",
+    "seldom",
+    "cannot",
+    "must",
+    "may",
+}
+_NEGATED_CONTRACTION_RE = re.compile(
+    r"\b(?:can't|don't|doesn't|didn't|won't|isn't|aren't|wasn't|weren't|shouldn't|couldn't|wouldn't|mustn't|needn't|haven't|hasn't|hadn't)\b",
+    re.IGNORECASE,
+)
+
+
+def _split_on_ellipses(text: str) -> List[str]:
+    """Deterministically split text on '...', '…', or '. . .' in strictly linear O(n) time."""
+    segments: List[str] = []
+    seg_start = 0
+    i = 0
+    n = len(text)
+
+    while i < n:
+        ch = text[i]
+        if ch == "…":
+            segments.append(text[seg_start:i].strip())
+            i += 1
+            seg_start = i
+            continue
+
+        if ch == ".":
+            # 1. Contiguous ellipsis ('...' or more)
+            j = i
+            while j < n and text[j] == ".":
+                j += 1
+            if j - i >= 3:
+                segments.append(text[seg_start:i].strip())
+                i = j
+                seg_start = i
+                continue
+
+            # 2. Spaced 3-dot ellipsis ('. . .') with bounded spaces (<= 3 spaces per gap)
+            p = i + 1
+            spaces_1 = 0
+            while p < n and text[p] == " " and spaces_1 < 3:
+                p += 1
+                spaces_1 += 1
+            if spaces_1 >= 1 and p < n and text[p] == ".":
+                p += 1
+                spaces_2 = 0
+                while p < n and text[p] == " " and spaces_2 < 3:
+                    p += 1
+                    spaces_2 += 1
+                if spaces_2 >= 1 and p < n and text[p] == ".":
+                    segments.append(text[seg_start:i].strip())
+                    i = p + 1
+                    seg_start = i
+                    continue
+
+        i += 1
+
+    segments.append(text[seg_start:].strip())
+    return segments
+
+
+def _clean_outer_evidence_quote(quote: str) -> str:
+    """Strip outer whitespace, wrapping quotes/backticks, and leading/trailing ellipses in O(n) time."""
+    text = quote or ""
+    left = 0
+    right = len(text)
+
+    while left < right:
+        changed = False
+        while left < right and (text[left].isspace() or text[left] in _OUTER_QUOTE_CHARS):
+            left += 1
+            changed = True
+        if left < right and text[left] == "…":
+            left += 1
+            changed = True
+        elif left < right and text[left] == ".":
+            probe = left
+            dots = 0
+            last_dot = left
+            while probe < right and (text[probe] == "." or text[probe].isspace()):
+                if text[probe] == ".":
+                    dots += 1
+                    last_dot = probe
+                probe += 1
+            if dots >= 3:
+                left = last_dot + 1
+                changed = True
+
+        while left < right and (text[right - 1].isspace() or text[right - 1] in _OUTER_QUOTE_CHARS):
+            right -= 1
+            changed = True
+        if left < right and text[right - 1] == "…":
+            right -= 1
+            changed = True
+        elif left < right and text[right - 1] == ".":
+            probe = right - 1
+            dots = 0
+            first_dot = right - 1
+            while probe >= left and (text[probe] == "." or text[probe].isspace()):
+                if text[probe] == ".":
+                    dots += 1
+                    first_dot = probe
+                probe -= 1
+            if dots >= 3:
+                right = first_dot
+                changed = True
+
+        if not changed:
+            break
+
+    return text[left:right]
+
+
+def _tokenize_with_spans(text: str) -> List[tuple[str, int, int]]:
+    """
+    Tokenize text into ordered lowercase tokens preserving decimals, hyphenated numbers,
+    stopwords, and negations, with exact offsets in the original un-lowercased source text.
+    """
+    normalized = (text or "").translate(_DASH_TRANSLATION)
+    return [(m.group(0).lower(), m.start(), m.end()) for m in _TOKEN_SPAN_RE.finditer(normalized)]
+
+
+def _boundary_kind(gap_text: str) -> Optional[str]:
+    """Return strong boundary marker ('?', '!', or '.') if gap crosses a sentence or paragraph boundary."""
+    if not gap_text:
+        return None
+    if "?" in gap_text:
+        return "?"
+    if "!" in gap_text:
+        return "!"
+    if _SENTENCE_OR_PARA_RE.search(gap_text):
+        return "."
+    return None
+
+
+def _segment_punctuation_matches(
+    seg_text: str,
+    seg_tokens: List[tuple[str, int, int]],
+    learning_material: str,
+    material_tokens: List[tuple[str, int, int]],
+    start_idx: int,
+) -> bool:
+    """Ensure sentence/paragraph boundaries within a segment match identically between quote and material."""
+    for offset in range(len(seg_tokens) - 1):
+        q_gap = seg_text[seg_tokens[offset][2] : seg_tokens[offset + 1][1]]
+        m_gap = learning_material[
+            material_tokens[start_idx + offset][2] : material_tokens[start_idx + offset + 1][1]
+        ]
+        if _boundary_kind(q_gap) != _boundary_kind(m_gap):
+            return False
+    return True
+
+
 def verify_evidence_quote(quote: Optional[str], learning_material: Optional[str]) -> tuple[Optional[str], bool]:
-    """Verify that an evidence quote is genuinely grounded in the supplied learning material."""
+    """
+    Verify that an evidence quote is genuinely grounded in the supplied learning material
+    using exact contiguous ordered token-span matching (preserving decimals, punctuation
+    boundaries, stopwords, and negations) with bounded same-sentence ellipsis support,
+    and extract canonical verbatim spans from learning_material.
+    """
     if not quote or not learning_material:
         return None, False
-    cleaned_quote = quote.strip()
-    if len(cleaned_quote) < 8:
+
+    cleaned_quote = _clean_outer_evidence_quote(quote)
+    if not cleaned_quote:
         return None, False
-    if _normalize_whitespace(cleaned_quote) in _normalize_whitespace(learning_material):
-        return cleaned_quote, True
-    return None, False
+
+    raw_segments = _split_on_ellipses(cleaned_quote)
+    if len(raw_segments) - 1 > _MAX_EVIDENCE_ELLIPSES:
+        return None, False
+
+    segment_token_spans: List[List[tuple[str, int, int]]] = []
+    segment_words_list: List[List[str]] = []
+    for seg in raw_segments:
+        token_spans = _tokenize_with_spans(seg)
+        if len(token_spans) < _MIN_EVIDENCE_SEGMENT_TOKENS:
+            return None, False
+        segment_token_spans.append(token_spans)
+        segment_words_list.append([tok for tok, _, _ in token_spans])
+
+    total_alnum_chars = sum(len(tok) for words in segment_words_list for tok in words)
+    if total_alnum_chars < _MIN_EVIDENCE_ALNUM_CHARS:
+        return None, False
+
+    material_tokens = _tokenize_with_spans(learning_material)
+    material_words = [tok for tok, _, _ in material_tokens]
+
+    candidate_positions: List[List[int]] = []
+    for seg_text, seg_spans, seg_words in zip(raw_segments, segment_token_spans, segment_words_list):
+        seg_len = len(seg_words)
+        matches = [
+            idx
+            for idx in range(0, len(material_words) - seg_len + 1)
+            if material_words[idx : idx + seg_len] == seg_words
+            and _segment_punctuation_matches(seg_text, seg_spans, learning_material, material_tokens, idx)
+        ]
+        if not matches:
+            return None, False
+        candidate_positions.append(matches)
+
+    def _gap_is_safe(prev_end: int, next_start: int) -> bool:
+        if next_start - prev_end > _MAX_EVIDENCE_GAP_TOKENS:
+            return False
+        skipped_words = material_words[prev_end:next_start]
+        if any(tok in _POLARITY_GAP_TOKENS for tok in skipped_words):
+            return False
+        gap_text = learning_material[
+            material_tokens[prev_end - 1][2] : material_tokens[next_start][1]
+        ]
+        if _boundary_kind(gap_text) is not None:
+            return False
+        if _NEGATED_CONTRACTION_RE.search(gap_text):
+            return False
+        return True
+
+    def _find_ordered_chain(seg_idx: int, prev_end: Optional[int]) -> Optional[List[int]]:
+        if seg_idx == len(candidate_positions):
+            return []
+        seg_len = len(segment_words_list[seg_idx])
+        for start_idx in candidate_positions[seg_idx]:
+            if prev_end is not None:
+                if start_idx < prev_end:
+                    continue
+                if start_idx - prev_end > _MAX_EVIDENCE_GAP_TOKENS:
+                    break
+                if not _gap_is_safe(prev_end, start_idx):
+                    continue
+            rest = _find_ordered_chain(seg_idx + 1, start_idx + seg_len)
+            if rest is not None:
+                return [start_idx] + rest
+        return None
+
+    chosen_starts = _find_ordered_chain(0, None)
+    if chosen_starts is None:
+        return None, False
+
+    canonical_spans = [
+        learning_material[
+            material_tokens[start_idx][1] : material_tokens[start_idx + len(seg_words) - 1][2]
+        ]
+        for start_idx, seg_words in zip(chosen_starts, segment_words_list)
+    ]
+    return " ... ".join(canonical_spans), True
 
 
 def to_openai_strict_schema(model_or_schema: Type[BaseModel] | Dict[str, Any]) -> Dict[str, Any]:

@@ -210,7 +210,7 @@ def test_openai_all_four_service_methods_and_nullable_evidence(monkeypatch):
         latest_learner_message="Because unverified code exposes vulnerabilities.",
     )
     assert tutor.evidence_verified is True
-    assert tutor.evidence_quote == "escalate immediately to the Incident Commander"
+    assert tutor.evidence_quote == "Escalate immediately to the Incident Commander"
 
     gen = gemini_diagnosis_service.generate_reassessment_question(
         learning_material=material,

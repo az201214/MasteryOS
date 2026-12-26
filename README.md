@@ -4,7 +4,7 @@
 
 > **Attribution & Redistribution:** MasteryOS is built on top of [**AgisMastery**](https://github.com/KumailQazi/AgisMastery) by **KumailQazi (KumailRaza)** (preserved in Git history at commit `b89824c`, tagged `agismastery-baseline`). Public redistribution of this derivative repository is authorized by the original AgisMastery author.  
 > **License Notice:** No `LICENSE` file is present in the original repository; no license has been added or modified.  
-> **ForgeHacks December 2026 Scope:** Pre-existing `AgisMastery` (`b89824c`) provided the starter schema, FastAPI layout, regex PII sanitizer (`ModelArmorSanitizer`), and React/Vite scaffold. During **ForgeHacks December 2026**, substantial new engineering was built—P0 SQLite/Alembic schema reconciliation, P1 grounded Gemini misconception diagnosis, P2 persistent multi-turn Socratic tutoring & PII hardening, P3 transfer reassessment & evidence-gated mastery, P4 traceable SQLite Creator Evidence Dashboard, Guided Onboarding, and the optional OpenAI provider—then extracted into this standalone repository at commit `41ac04c`.  
+> **ForgeHacks December 2026 Scope:** Pre-existing `AgisMastery` (`b89824c`) provided the starter schema, FastAPI layout, regex PII sanitizer (`ModelArmorSanitizer`), and React/Vite scaffold. During **ForgeHacks December 2026**, substantial new engineering was built—P0 SQLite/Alembic schema reconciliation, P1 grounded Gemini misconception diagnosis, P2 persistent multi-turn Socratic tutoring & PII hardening, P3 transfer reassessment & evidence-gated mastery, P4 traceable SQLite Creator Evidence Dashboard, Guided Onboarding, the optional OpenAI provider, and evidence-verification security/reliability hardening—then extracted into this standalone repository at commit `2b9b126`.<br>
 > **Audience & Demo Scope:** The current demonstration is intended strictly for **adult judges and educators (`18+`) using synthetic scenario data only**. MasteryOS is **not** ready for under-18 student-facing deployment (see [Current Limitations](#current-limitations)).
 
 ---
@@ -25,7 +25,7 @@ Traditional quizzes often equate a single lucky choice or passive completion wit
 
 | Area | Status | Notes |
 |---|---|---|
-| Core P0–P4 Pipeline & SQLite Schema (11 tables) | Implemented & Mock-Tested | **41 backend `pytest` checks pass** using mocked `genai.Client` and mocked `httpx.post` (does **not** prove live API integration) |
+| Core P0–P4 Pipeline & SQLite Schema (11 tables) | Implemented & Mock-Tested | **54 backend `pytest` checks pass** using mocked `genai.Client` and mocked `httpx.post` (does **not** prove live API integration) |
 | Frontend React/Vite UI (`ScenarioPlayer`, `TelemetryDashboard`, `OnboardingGuide`, `AdminPage`) | Implemented & Build-Verified | **5 Node tests pass**; `vite build` succeeds |
 | Fresh SQLite + Alembic Migrations (`001`–`004`) | Verified | `alembic upgrade head` completes cleanly on fresh SQLite matching all 11 ORM tables |
 | Unmocked Startup & Safe Fail-Closed Behavior | Verified | Real `uvicorn` + `vite` startup verified across `/health`, `/`, `/creator`, `/admin`; missing API key returns HTTP `503` without fabricating AI output |
@@ -100,7 +100,7 @@ Open **http://localhost:5173** in your browser:
 ## AI Integration & Evidence-Based Mastery Rules
 
 1. **Strict Grounding & Fail-Closed Behavior:** All diagnosis, tutoring, and reassessment calls use strict Pydantic schemas (`google-genai` for Gemini; `to_openai_strict_schema()` + `strict: true` JSON Schema for optional OpenAI) with server-side validation. Missing keys or invalid providers return HTTP `503`, timeouts return `504`, and upstream errors, refusals, or malformed/unaligned outputs return `502` without exposing secrets or falling back to fabricated answers.
-2. **Material Evidence Verification:** Returned `evidence_quote` strings are checked server-side as case-insensitive substrings of the scenario's `learning_material`.
+2. **Material Evidence Verification:** Returned `evidence_quote` strings are verified server-side using linear-time deterministic token-span matching against `learning_material` (preserving stopwords, negations, signed numbers, decimals, version identifiers, and sentence/paragraph boundaries), bounded same-sentence ellipsis support (`<= 2` internal ellipses, `>= 3` contiguous tokens per segment, `<= 25` gap tokens with no hidden polarity/restrictive terms), exact un-lowercased Unicode character offsets, and canonical source-span extraction—never fuzzy or semantic matching.
 3. **Mastery State Machine:**
    - `Not assessed` → `Developing` on initial decision (initial answers never grant mastery).
    - `Developing` → `Reassessment required` after substantive Socratic tutoring turns (tutoring never inflates mastery).
@@ -116,7 +116,7 @@ Open **http://localhost:5173** in your browser:
 cd backend
 .\.venv\Scripts\python.exe -m pytest -v
 ```
-Runs **41 tests** covering P0 SQLite boot & Alembic-vs-ORM schema parity, P1 grounded diagnosis & error transparency, P2 PII sanitization & multi-turn persistence, P3 duplicate/paraphrase/off-concept rejection & evidence-gated mastery, P4 SQLite dashboard aggregation, empty datasets, and PII/secret exclusion, plus optional OpenAI schema normalization, fixed-endpoint `httpx` transport, refusals, timeouts, and secret redaction. *(Mocked only; does not verify live Gemini or live OpenAI API execution.)*
+Runs **54 tests** covering P0 SQLite boot & Alembic-vs-ORM schema parity, P1 grounded diagnosis & error transparency, P2 PII sanitization & multi-turn persistence, P3 duplicate/paraphrase/off-concept rejection & evidence-gated mastery, P4 SQLite dashboard aggregation, empty datasets, and PII/secret exclusion, P5 optional OpenAI schema normalization, fixed-endpoint `httpx` transport, refusals, timeouts, and secret redaction, and P6 deterministic evidence-verification hardening (ReDoS/whitespace resistance, bounded same-sentence ellipses, signed/versioned numbers, and Unicode offsets). *(Mocked only; does not verify live Gemini or live OpenAI API execution.)*
 
 ### Frontend Tests & Production Build
 ```powershell

@@ -13,7 +13,7 @@ def get_user_gemini_api_key() -> Optional[str]:
     return _request_gemini_api_key.get()
 
 
-def get_request_gemini_api_key(
+async def get_request_gemini_api_key(
     x_gemini_api_key: Optional[str] = Header(default=None),
 ) -> Generator[None, None, None]:
     key = (x_gemini_api_key or "").strip()

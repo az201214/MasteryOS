@@ -115,19 +115,31 @@ def seed_database():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    seed_database()
+    if settings.APP_ENV.lower() != "production":
+        seed_database()
     yield
 
 app = FastAPI(
-    title="MasteryOS — Grounded Socratic Tutoring & Evidence Dashboard API",
+    title="MasteryOS â€” Grounded Socratic Tutoring & Evidence Dashboard API",
     description="Evidence-based learning verification powered by Google Gemini (google-genai) and SQLite.",
     version="0.2.0",
     lifespan=lifespan
 )
 
+if settings.APP_ENV.lower() == "production":
+    cors_origins = [
+        origin.strip()
+        for origin in settings.CORS_ORIGINS.split(",")
+        if origin.strip()
+    ]
+    if not cors_origins:
+        raise RuntimeError("CORS_ORIGINS must be configured in production.")
+else:
+    cors_origins = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

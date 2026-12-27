@@ -12,6 +12,7 @@ PLACEHOLDER_API_KEYS = {
 
 class Settings(BaseSettings):
     APP_ENV: str = "development"
+    CORS_ORIGINS: str = ""
     SECRET_KEY: str = "change-me"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     DATABASE_URL: str = "sqlite:///./mastery.db"

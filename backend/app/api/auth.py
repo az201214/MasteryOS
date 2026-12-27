@@ -51,6 +51,11 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    # Upgrade legacy SHA-256 hashes after successful authentication.
+    if not user.hashed_password.startswith("$argon2"):
+        user.hashed_password = get_password_hash(form_data.password)
+        db.commit()
+
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
         data={"sub": user.email, "role": user.role, "user_id": user.user_id},

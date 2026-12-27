@@ -273,7 +273,7 @@ def test_openai_missing_key_and_unsupported_provider_fail_closed(monkeypatch):
 
 
 def test_openai_timeout_refusal_invalid_schema_and_secret_redaction(monkeypatch, caplog):
-    secret = "sk-proj-TestSecretNeverLogOrExpose12345"
+    secret = "fake-openai-secret-for-redaction-test"
     pii_prompt_text = "Contact alice.dev@example.com or 555-222-3333"
     monkeypatch.setattr(settings, "LLM_PROVIDER", "openai")
     monkeypatch.setattr(settings, "OPENAI_API_KEY", secret)

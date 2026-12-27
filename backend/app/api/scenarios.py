@@ -4,6 +4,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 
 from app.db.base import get_db
+from app.core.user_api_key import get_request_gemini_api_key
 from app.models.scenario import Scenario
 from app.models.decision_branch import DecisionBranch
 from app.schemas.scenario import ScenarioRead, ScenarioCreate
@@ -121,6 +122,9 @@ def get_tutor_session(scenario_id: int, session_id: int, db: Session = Depends(g
 def start_scenario_reassessment(
     scenario_id: int,
     payload: ReassessmentStartPayload,
+    _api_key: None = Depends(get_request_gemini_api_key),
+    _api_key: None = Depends(get_request_gemini_api_key),
+    _api_key: None = Depends(get_request_gemini_api_key),
     db: Session = Depends(get_db),
 ):
     return start_reassessment(
@@ -135,6 +139,7 @@ def start_scenario_reassessment(
 def submit_scenario_reassessment(
     scenario_id: int,
     payload: ReassessmentSubmitPayload,
+    _api_key: None = Depends(get_request_gemini_api_key),
     db: Session = Depends(get_db),
 ):
     return submit_reassessment(

@@ -15,6 +15,7 @@ from google.genai import types
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.core.config import is_api_key_configured, settings
+from app.core.user_api_key import get_user_gemini_api_key
 from app.schemas.decision import (
     GeneratedReassessment,
     MisconceptionDiagnosis,
@@ -605,7 +606,7 @@ class GeminiDiagnosisService:
     """Grounded diagnosis, Socratic tutoring, and reassessment powered by Gemini (default) or optional OpenAI."""
 
     def _get_api_key(self) -> str:
-        key = (settings.GEMINI_API_KEY or "").strip()
+        key = (get_user_gemini_api_key() or settings.GEMINI_API_KEY or "").strip()
         if not is_api_key_configured(key):
             raise GeminiConfigError()
         return key

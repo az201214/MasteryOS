@@ -84,7 +84,7 @@ def get_scenario(scenario_id: int, db: Session = Depends(get_db)):
     }
 
 @router.post("/{scenario_id}/decide")
-def submit_decision(scenario_id: int, payload: DecisionPayload, db: Session = Depends(get_db)):
+def submit_decision(scenario_id: int, payload: DecisionPayload, _api_key: None = Depends(get_request_gemini_api_key), db: Session = Depends(get_db)):
     return process_scenario_decision(
         db=db,
         scenario_id=scenario_id,
@@ -98,7 +98,7 @@ def submit_decision(scenario_id: int, payload: DecisionPayload, db: Session = De
     )
 
 @router.post("/{scenario_id}/reflect")
-def submit_reflection(scenario_id: int, payload: ReflectionPayload, db: Session = Depends(get_db)):
+def submit_reflection(scenario_id: int, payload: ReflectionPayload, _api_key: None = Depends(get_request_gemini_api_key), db: Session = Depends(get_db)):
     return process_tutoring_turn(
         db=db,
         scenario_id=scenario_id,
@@ -122,8 +122,6 @@ def get_tutor_session(scenario_id: int, session_id: int, db: Session = Depends(g
 def start_scenario_reassessment(
     scenario_id: int,
     payload: ReassessmentStartPayload,
-    _api_key: None = Depends(get_request_gemini_api_key),
-    _api_key: None = Depends(get_request_gemini_api_key),
     _api_key: None = Depends(get_request_gemini_api_key),
     db: Session = Depends(get_db),
 ):
